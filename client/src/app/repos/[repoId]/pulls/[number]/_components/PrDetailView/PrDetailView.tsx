@@ -21,6 +21,7 @@ import {
   useInvalidatePrRuns,
 } from "@/lib/hooks/reviews";
 import { useInvalidatePrIntent } from "@/lib/hooks/intent";
+import { useInvalidateSmartDiff } from "@/lib/hooks/smart-diff";
 import { useActiveRepo, useRepoNotFound } from "@/lib/repo-context";
 import { ApiError } from "@/lib/api";
 import { githubPrUrl } from "@/lib/github-urls";
@@ -51,6 +52,7 @@ export function PrDetailView() {
   const cancel = useCancelRun();
   const invalidateRuns = useInvalidatePrRuns(prId);
   const invalidateIntent = useInvalidatePrIntent(prId);
+  const invalidateSmartDiff = useInvalidateSmartDiff(prId);
   const liveRunIds = (activeRuns ?? []).map((r) => r.run_id);
   const reviewRunning = liveRunIds.length > 0;
 
@@ -146,6 +148,8 @@ export function PrDetailView() {
               // The run derived (or reused) the PR intent before its agents.
               invalidateIntent();
               refetchReviews();
+              // New findings → new finding lines in the Files changed tab.
+              invalidateSmartDiff();
             }}
           />
         )}
@@ -156,6 +160,8 @@ export function PrDetailView() {
             filesCount={pr.files_count}
             files={pr.files}
             canComment={pr.status === "open"}
+            repoFullName={repoFullName}
+            headSha={pr.head_sha}
           />
         )}
       </div>

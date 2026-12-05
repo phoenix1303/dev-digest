@@ -41,6 +41,13 @@
     "viewOnGitHub": "View on GitHub",
     "postedToGitHub": "Posts to GitHub immediately",
     "outdatedTitle": "{count} comment(s) on older revisions",
-    "addComment": "Add a comment on this line"
+    "addComment": "Add a comment on this line",
+    "hasFindings": "Has agent findings",
+    "unanchoredFindingsTitle": "{count, plural, one {# finding} other {# findings}} outside the shown diff",
+    "severityTag": {
+      "blocker": "blocker",
+      "warning": "warning",
+      "suggestion": "suggestion"
+    }
   }
 }
