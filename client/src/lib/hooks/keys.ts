@@ -26,6 +26,9 @@ export const queryKeys = {
   prComments: (prId: Id) => ["pr-comments", prId] as const,
   runTrace: (runId: Id) => ["run-trace", runId] as const,
   prIntent: (prId: Id) => ["pr-intent", prId] as const,
+  /** Under the `reviews` prefix on purpose: every review / accept / dismiss
+      invalidation of `reviews(prId)` also refreshes the Smart Diff. */
+  smartDiff: (prId: Id) => ["reviews", prId, "smart-diff"] as const,
 
   agents: () => ["agents"] as const,
   agent: (id: Id) => ["agent", id] as const,

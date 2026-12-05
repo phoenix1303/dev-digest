@@ -1,11 +1,18 @@
 "use client";
 
 import React from "react";
+import { useTranslations } from "next-intl";
 import { SectionLabel, Button } from "@devdigest/ui";
-import { DiffViewer, type DiffCommentApi } from "@/components/diff-viewer";
-import { usePrComments, useCreatePrComment } from "@/lib/hooks/reviews";
+import { DiffViewer, type DiffCommentApi, type DiffFindingsApi } from "@/components/diff-viewer";
+import { usePrComments, useCreatePrComment, usePrReviews, useFindingAction } from "@/lib/hooks/reviews";
+import { useSmartDiff } from "@/lib/hooks/smart-diff";
 import { notify } from "@/lib/toast";
 import type { PrFile } from "@devdigest/shared";
+import { FindingCard } from "../FindingCard";
+import type { DiffOrder } from "./constants";
+import { groupFilesByRole, groupFindingsByPath, latestRoundFindings } from "./helpers";
+import { OrderToggle } from "./_components/OrderToggle";
+import { SmartDiffGroups } from "./_components/SmartDiffGroups";
 
 interface DiffTabProps {
   prId: string | null;
@@ -13,15 +20,49 @@ interface DiffTabProps {
   files: PrFile[];
   /** Inline commenting is offered only on open PRs (GitHub rejects otherwise). */
   canComment?: boolean;
+  /** "owner/repo" + head SHA → GitHub deep-links on inline finding cards. */
+  repoFullName?: string | null;
+  headSha?: string | null;
 }
 
-export function DiffTab({ prId, filesCount, files, canComment }: DiffTabProps) {
+const headerRight: React.CSSProperties = { display: "inline-flex", alignItems: "center", gap: 8 };
+const statAdd: React.CSSProperties = { color: "var(--code-add-text)" };
+const statDel: React.CSSProperties = { color: "var(--code-del-text)" };
+
+export function DiffTab({ prId, filesCount, files, canComment, repoFullName, headSha }: DiffTabProps) {
+  const t = useTranslations("prReview.smartDiff");
   const { data: comments } = usePrComments(prId);
   const create = useCreatePrComment(prId);
+  const { data: smart } = useSmartDiff(prId);
+  const { data: reviews } = usePrReviews(prId);
+  const action = useFindingAction();
   // Comments start hidden so the diff is clean by default — toggle to reveal.
   const [showComments, setShowComments] = React.useState(false);
+  const [order, setOrder] = React.useState<DiffOrder>("smart");
 
   const commentCount = comments?.length ?? 0;
+  const additions = files.reduce((n, f) => n + f.additions, 0);
+  const deletions = files.reduce((n, f) => n + f.deletions, 0);
+
+  const findingsByPath = React.useMemo(
+    () => groupFindingsByPath(latestRoundFindings(reviews ?? [])),
+    [reviews],
+  );
+
+  const findings: DiffFindingsApi = {
+    byPath: findingsByPath,
+    renderFinding: (f) => (
+      <FindingCard
+        key={f.id}
+        f={f}
+        defaultExpanded
+        pending={action.isPending}
+        repoFullName={repoFullName}
+        headSha={headSha}
+        onAction={(act) => action.mutate({ findingId: f.id, action: act, prId: prId ?? undefined })}
+      />
+    ),
+  };
 
   const commenting: DiffCommentApi = {
     comments: comments ?? [],
@@ -34,7 +75,7 @@ export function DiffTab({ prId, filesCount, files, canComment }: DiffTabProps) {
         setShowComments(true); // a just-posted comment shouldn't stay hidden
         return res;
       } catch (err) {
-        notify.error(err instanceof Error ? err.message : "Couldn't post the comment to GitHub.");
+        notify.error(err instanceof Error ? err.message : t("commentPostError"));
         throw err;
       }
     },
@@ -45,21 +86,33 @@ export function DiffTab({ prId, filesCount, files, canComment }: DiffTabProps) {
       <SectionLabel
         icon="Code"
         right={
-          commentCount > 0 ? (
-            <Button
-              kind="ghost"
-              size="sm"
-              icon={showComments ? "EyeOff" : "Eye"}
-              onClick={() => setShowComments((v) => !v)}
-            >
-              {showComments ? "Hide comments" : "Show comments"} ({commentCount})
-            </Button>
-          ) : undefined
+          <span style={headerRight}>
+            {commentCount > 0 && (
+              <Button
+                kind="ghost"
+                size="sm"
+                icon={showComments ? "EyeOff" : "Eye"}
+                onClick={() => setShowComments((v) => !v)}
+              >
+                {showComments
+                  ? t("hideComments", { count: commentCount })
+                  : t("showComments", { count: commentCount })}
+              </Button>
+            )}
+            <OrderToggle order={order} onChange={setOrder} />
+          </span>
         }
       >
-        Files changed · {filesCount} files
+        {t("title", { count: filesCount })}{" "}
+        <span className="mono tnum">
+          <span style={statAdd}>+{additions}</span> <span style={statDel}>−{deletions}</span>
+        </span>
       </SectionLabel>
-      <DiffViewer files={files} commenting={commenting} />
+      {order === "smart" && smart ? (
+        <SmartDiffGroups groups={groupFilesByRole(files, smart)} commenting={commenting} findings={findings} />
+      ) : (
+        <DiffViewer files={files} commenting={commenting} findings={findings} />
+      )}
     </section>
   );
 }

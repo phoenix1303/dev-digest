@@ -64,7 +64,33 @@ export const s = {
     color: "var(--text-primary)",
     paddingRight: 12,
   } satisfies CSSProperties,
+  /** Red dot next to the path of a file with agent findings. */
+  findingDot: {
+    width: 7,
+    height: 7,
+    borderRadius: "50%",
+    background: "var(--crit)",
+    flexShrink: 0,
+  } satisfies CSSProperties,
 } as const;
+
+/** Severity tag at the right end of a line that carries findings. */
+export function findingTagFor(color: string): CSSProperties {
+  return {
+    flexShrink: 0,
+    alignSelf: "center",
+    fontSize: 11,
+    fontWeight: 600,
+    color,
+    padding: "0 10px",
+    textTransform: "lowercase",
+  };
+}
+
+/** Coloured left bar on a line that carries findings. */
+export function findingBarFor(color: string): CSSProperties {
+  return { boxShadow: `inset 3px 0 0 ${color}` };
+}
 
 /** Chevron rotates 90deg when the file card is open. */
 export function chevronFor(open: boolean): CSSProperties {

@@ -4,9 +4,12 @@
 
 import React from "react";
 import { useTranslations } from "next-intl";
+import type { FindingRecord } from "@devdigest/shared";
 import { commentTargetFor, type CommentThread, type DiffCommentApi, cs } from "../comments";
+import { TONE_COLOR } from "../constants";
+import { toneFor, type DiffFindingsApi } from "../findings";
 import { type Line } from "../helpers";
-import { s, lineRowFor, lineSignFor } from "../styles";
+import { s, lineRowFor, lineSignFor, findingBarFor, findingTagFor } from "../styles";
 import { CommentThreadView } from "../CommentThreadView";
 import { InlineComposer } from "../InlineComposer";
 
@@ -15,11 +18,16 @@ export function CodeLine({
   path,
   threads,
   commenting,
+  findings,
+  renderFinding,
 }: {
   ln: Line;
   path: string;
   threads: CommentThread[];
   commenting?: DiffCommentApi;
+  /** Agent findings anchored to this line (latest round). */
+  findings?: FindingRecord[];
+  renderFinding?: DiffFindingsApi["renderFinding"];
 }) {
   const t = useTranslations("shell.diffViewer");
   const [hover, setHover] = React.useState(false);
@@ -36,6 +44,7 @@ export function CodeLine({
   const sign = ln.kind === "add" ? "+" : ln.kind === "del" ? "−" : "";
   const target = commenting?.canComment ? commentTargetFor(ln) : null;
   const showAdd = hover && !!target && !composing;
+  const tone = findings ? toneFor(findings) : null;
 
   return (
     <div
@@ -43,7 +52,9 @@ export function CodeLine({
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
     >
-      <div style={lineRowFor(ln.kind)}>
+      <div
+        style={tone ? { ...lineRowFor(ln.kind), ...findingBarFor(TONE_COLOR[tone]) } : lineRowFor(ln.kind)}
+      >
         <span className="mono tnum" style={{ ...s.lineNo, position: "relative" }}>
           {showAdd && target && (
             <button
@@ -64,7 +75,16 @@ export function CodeLine({
         <span className="mono" style={s.lineText}>
           {ln.text || " "}
         </span>
+        {tone && <span style={findingTagFor(TONE_COLOR[tone])}>{t(`severityTag.${tone}`)}</span>}
       </div>
+
+      {findings && findings.length > 0 && renderFinding && (
+        <div style={cs.thread}>
+          {findings.map((f) => (
+            <React.Fragment key={f.id}>{renderFinding(f)}</React.Fragment>
+          ))}
+        </div>
+      )}
 
       {commenting &&
         commenting.showComments &&
