@@ -80,6 +80,8 @@
     "filesWithFindingsLabel": "{count, plural, one {# file} other {# files}} with findings",
     "showComments": "Show comments ({count})",
     "hideComments": "Hide comments ({count})",
+    "showFindings": "Show findings ({count})",
+    "hideFindings": "Hide findings ({count})",
     "commentPostError": "Couldn't post the comment to GitHub."
   },
   "list": {

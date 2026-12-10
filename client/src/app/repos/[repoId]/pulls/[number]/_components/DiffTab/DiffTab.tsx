@@ -39,15 +39,16 @@ export function DiffTab({ prId, filesCount, files, canComment, repoFullName, hea
   // Comments start hidden so the diff is clean by default — toggle to reveal.
   const [showComments, setShowComments] = React.useState(false);
   const [order, setOrder] = React.useState<DiffOrder>("smart");
+  // Agent findings start visible — toggle to hide them for a clean read of the diff.
+  const [showFindings, setShowFindings] = React.useState(true);
 
   const commentCount = comments?.length ?? 0;
   const additions = files.reduce((n, f) => n + f.additions, 0);
   const deletions = files.reduce((n, f) => n + f.deletions, 0);
 
-  const findingsByPath = React.useMemo(
-    () => groupFindingsByPath(latestRoundFindings(reviews ?? [])),
-    [reviews],
-  );
+  const latestFindings = React.useMemo(() => latestRoundFindings(reviews ?? []), [reviews]);
+  const findingsByPath = React.useMemo(() => groupFindingsByPath(latestFindings), [latestFindings]);
+  const findingCount = latestFindings.length;
 
   const findings: DiffFindingsApi = {
     byPath: findingsByPath,
@@ -63,6 +64,10 @@ export function DiffTab({ prId, filesCount, files, canComment, repoFullName, hea
       />
     ),
   };
+
+  // Hidden findings = no findings API at all: the viewer then drops inline cards,
+  // line bars, file dots and the group counters in one go.
+  const visibleFindings = showFindings ? findings : undefined;
 
   const commenting: DiffCommentApi = {
     comments: comments ?? [],
@@ -100,6 +105,19 @@ export function DiffTab({ prId, filesCount, files, canComment, repoFullName, hea
               </Button>
             )}
             <OrderToggle order={order} onChange={setOrder} />
+            {findingCount > 0 && (
+              <Button
+                kind="ghost"
+                size="sm"
+                icon={showFindings ? "EyeOff" : "Eye"}
+                aria-pressed={!showFindings}
+                onClick={() => setShowFindings((v) => !v)}
+              >
+                {showFindings
+                  ? t("hideFindings", { count: findingCount })
+                  : t("showFindings", { count: findingCount })}
+              </Button>
+            )}
           </span>
         }
       >
@@ -109,9 +127,9 @@ export function DiffTab({ prId, filesCount, files, canComment, repoFullName, hea
         </span>
       </SectionLabel>
       {order === "smart" && smart ? (
-        <SmartDiffGroups groups={groupFilesByRole(files, smart)} commenting={commenting} findings={findings} />
+        <SmartDiffGroups groups={groupFilesByRole(files, smart)} commenting={commenting} findings={visibleFindings} />
       ) : (
-        <DiffViewer files={files} commenting={commenting} findings={findings} />
+        <DiffViewer files={files} commenting={commenting} findings={visibleFindings} />
       )}
     </section>
   );

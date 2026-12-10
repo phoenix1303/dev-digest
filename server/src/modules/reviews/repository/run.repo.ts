@@ -3,6 +3,8 @@ import type { Db } from '../../../db/client.js';
 import * as t from '../../../db/schema.js';
 import type { RunSummary, RunTrace } from '@devdigest/shared';
 
+type AgentRunRow = typeof t.agentRuns.$inferSelect;
+
 // ---- in-flight / history --------------------------------------------------
 
 /** In-flight runs for a PR (status='running') — the server-side source of
@@ -48,7 +50,29 @@ export async function listRunsForPull(
     .leftJoin(t.agents, eq(t.agents.id, t.agentRuns.agentId))
     .where(and(eq(t.agentRuns.workspaceId, workspaceId), eq(t.agentRuns.prId, prId)))
     .orderBy(desc(t.agentRuns.ranAt));
-  return rows.map(({ run, agentName }) => ({
+  return rows.map(({ run, agentName }) => toRunSummary(run, agentName));
+}
+
+/** One run by id (any status), workspace-scoped, plus the PR it ran on.
+ *  Null when the run doesn't exist in this workspace. */
+export async function getRunForWorkspace(
+  db: Db,
+  workspaceId: string,
+  runId: string,
+): Promise<(RunSummary & { pr_id: string | null }) | null> {
+  const [row] = await db
+    .select({ run: t.agentRuns, agentName: t.agents.name })
+    .from(t.agentRuns)
+    .leftJoin(t.agents, eq(t.agents.id, t.agentRuns.agentId))
+    .where(and(eq(t.agentRuns.workspaceId, workspaceId), eq(t.agentRuns.id, runId)))
+    .limit(1);
+  if (!row) return null;
+  return { ...toRunSummary(row.run, row.agentName), pr_id: row.run.prId };
+}
+
+/** agent_runs row (+ joined agent name) → `RunSummary` contract. */
+function toRunSummary(run: AgentRunRow, agentName: string | null): RunSummary {
+  return {
     run_id: run.id,
     agent_id: run.agentId,
     agent_name: agentName ?? null,
@@ -65,7 +89,7 @@ export async function listRunsForPull(
     ran_at: run.ranAt ? run.ranAt.toISOString() : null,
     score: run.score,
     blockers: run.blockers,
-  }));
+  };
 }
 
 /**

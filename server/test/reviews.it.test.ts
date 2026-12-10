@@ -13,6 +13,7 @@ import {
 } from '../src/adapters/mocks.js';
 import * as t from '../src/db/schema.js';
 import { eq } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
 import type { Review } from '@devdigest/shared';
 
 const hasDocker = await dockerAvailable();
@@ -227,6 +228,78 @@ d('A2 reviews + agents (Testcontainers pg)', () => {
     expect(runs[0].cost_usd).toBeCloseTo(run!.costUsd!);
     const pulls = (await app.inject({ method: 'GET', url: `/repos/${pr.repoId}/pulls` })).json();
     expect(pulls.find((p: { id: string }) => p.id === pr.id).cost_usd).toBeCloseTo(run!.costUsd!);
+
+    await app.close();
+  });
+
+  it('M4: GET /runs/:id returns the run (running → done) with its review once done', async () => {
+    const app = await appWith(REVIEW_FIXTURE);
+    const { pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
+    const agent = (
+      await app.inject({
+        method: 'POST',
+        url: '/agents',
+        payload: { name: 'Run Lookup', provider: 'openai', model: 'gpt-4.1', system_prompt: 'rev' },
+      })
+    ).json();
+    const started = (
+      await app.inject({ method: 'POST', url: `/pulls/${pr.id}/review`, payload: { agentId: agent.id } })
+    ).json();
+    const runId: string = started.runs[0].run_id;
+
+    // Right after the POST the run exists: still running, or already done.
+    const early = await app.inject({ method: 'GET', url: `/runs/${runId}` });
+    expect(early.statusCode).toBe(200);
+    expect(['running', 'done']).toContain(early.json().status);
+
+    await waitForPrRuns(pg.handle.db, pr.id, { expected: 1 });
+    const res = await app.inject({ method: 'GET', url: `/runs/${runId}` });
+    expect(res.statusCode).toBe(200);
+    const run = res.json();
+    expect(run.run_id).toBe(runId);
+    expect(run.status).toBe('done');
+    expect(run.error).toBeNull();
+    expect(run.pr_id).toBe(pr.id);
+    expect(run.agent_name).toBe('Run Lookup');
+    expect(run.review).not.toBeNull();
+    expect(run.review.run_id).toBe(runId);
+    expect(run.review.verdict).toBe('request_changes');
+    expect(run.review.agent_name).toBe('Run Lookup');
+    expect(run.review.findings).toHaveLength(1);
+    expect(run.review.findings[0].start_line).toBe(11);
+
+    await app.close();
+  });
+
+  it('M4: GET /runs/:id → 404 for an unknown run and for a run in another workspace', async () => {
+    const app = await appWith(REVIEW_FIXTURE);
+
+    const unknown = await app.inject({ method: 'GET', url: `/runs/${randomUUID()}` });
+    expect(unknown.statusCode).toBe(404);
+    expect(unknown.json().error.code).toBe('not_found');
+
+    // A run (with a review) that belongs to a different workspace.
+    const [otherWs] = await pg.handle.db.insert(t.workspaces).values({ name: 'other-ws' }).returning();
+    const { pr } = await setupRepoAndPr(pg.handle.db, otherWs!.id);
+    const [foreignRun] = await pg.handle.db
+      .insert(t.agentRuns)
+      .values({ workspaceId: otherWs!.id, prId: pr.id, status: 'done', source: 'local' })
+      .returning();
+    await pg.handle.db.insert(t.reviews).values({
+      workspaceId: otherWs!.id,
+      prId: pr.id,
+      agentId: null,
+      runId: foreignRun!.id,
+      kind: 'review',
+      verdict: 'approve',
+      summary: 'other workspace',
+      score: 100,
+      model: null,
+    });
+
+    const foreign = await app.inject({ method: 'GET', url: `/runs/${foreignRun!.id}` });
+    expect(foreign.statusCode).toBe(404);
+    expect(foreign.json().error.code).toBe('not_found');
 
     await app.close();
   });

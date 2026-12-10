@@ -65,6 +65,14 @@ describe('routes (no DB)', () => {
     await app.close();
   });
 
+  it('GET /runs/:id with a non-uuid id → 422 validation error', async () => {
+    const app = await buildApp({ config });
+    const res = await app.inject({ method: 'GET', url: '/runs/not-a-uuid' });
+    expect(res.statusCode).toBe(422);
+    expect(res.json().error.code).toBe('validation_error');
+    await app.close();
+  });
+
   it('unknown 5xx errors never leak their internal message', async () => {
     const app = await buildApp({ config });
     app.get('/__boom', async () => {

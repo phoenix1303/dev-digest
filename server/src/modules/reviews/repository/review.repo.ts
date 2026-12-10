@@ -1,8 +1,9 @@
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import type { Db } from '../../../db/client.js';
 import * as t from '../../../db/schema.js';
-import type { Finding } from '@devdigest/shared';
+import type { Finding, ReviewRecord, Verdict } from '@devdigest/shared';
 import type { FindingRow, PullRow } from '../../../db/rows.js';
+import { reviewToDto } from '../helpers.js';
 
 export type ReviewRow = typeof t.reviews.$inferSelect;
 
@@ -71,6 +72,34 @@ export async function reviewsForPull(
     review,
     findings: findings.filter((f) => f.reviewId === review.id),
   }));
+}
+
+/**
+ * The review a run produced (newest if several), with its findings and agent
+ * name, mapped to the `ReviewRecord` contract here so row types stay in the
+ * repository. Workspace-scoped. Null while the run has no persisted review.
+ */
+export async function reviewForRun(
+  db: Db,
+  workspaceId: string,
+  runId: string,
+): Promise<ReviewRecord | null> {
+  const [row] = await db
+    .select({ review: t.reviews, agentName: t.agents.name })
+    .from(t.reviews)
+    .leftJoin(t.agents, eq(t.agents.id, t.reviews.agentId))
+    .where(and(eq(t.reviews.workspaceId, workspaceId), eq(t.reviews.runId, runId)))
+    .orderBy(desc(t.reviews.createdAt))
+    .limit(1);
+  if (!row) return null;
+  const findings = await db
+    .select()
+    .from(t.findings)
+    .where(eq(t.findings.reviewId, row.review.id));
+  const dto = reviewToDto(row.review, findings, row.agentName);
+  // `reviews.verdict` is text, but it is only ever written from a parsed
+  // `Review` (Verdict enum) by the run executor.
+  return { ...dto, verdict: dto.verdict as Verdict | null };
 }
 
 export async function getReview(db: Db, reviewId: string): Promise<ReviewRow | undefined> {

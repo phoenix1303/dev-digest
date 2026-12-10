@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { Finding, Verdict } from './findings.js';
 import { Intent, SmartDiff } from './brief.js';
+import { RunSummary } from './trace.js';
 
 /**
  * A2 — Review-Core API surface contracts. These extend the core
@@ -55,6 +56,18 @@ export const ReviewRunResponse = z.object({
   reviews: z.array(ReviewRecord),
 });
 export type ReviewRunResponse = z.infer<typeof ReviewRunResponse>;
+
+/**
+ * Response of `GET /runs/:id` (M4): one agent run looked up by id — its status,
+ * error, cost and duration, the PR it ran on, and the review it produced
+ * (with findings) once the run is `done`. `review` is null while the run is
+ * running, or when it failed / was cancelled before persisting a review.
+ */
+export const RunDetail = RunSummary.extend({
+  pr_id: z.string().nullable(),
+  review: ReviewRecord.nullable(),
+});
+export type RunDetail = z.infer<typeof RunDetail>;
 
 /**
  * Intent persisted for a PR (the Intent plus the pr_id it scopes). M3 adds the

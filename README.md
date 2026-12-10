@@ -15,6 +15,7 @@ aliases, not published modules):
 | `client/`        | `@devdigest/web`            | Next.js 15 web app (the studio)                       | 3000 |
 | `reviewer-core/` | `@devdigest/reviewer-core`  | Pure review engine: diff → prompt → LLM → findings    | —    |
 | `e2e/`           | `@devdigest/e2e`            | Deterministic browser e2e (agent-browser)             | —    |
+| `mcp/`           | `@devdigest/mcp`            | stdio MCP server for Claude Code (thin client of the API) | —    |
 | `server/src/vendor/shared` | `@devdigest/shared` | Zod contracts shared across every package             | —    |
 
 `repo-intel` (the codebase indexer that powers the **Indexed** badge and feeds
@@ -61,7 +62,8 @@ Each package has its own README with deeper diagrams:
 [`client`](client/README.md) (UI route map) ·
 [`server`](server/README.md) (API map) ·
 [`reviewer-core`](reviewer-core/README.md) (review pipeline) ·
-[`e2e`](e2e/README.md).
+[`e2e`](e2e/README.md) ·
+[`mcp`](mcp/README.md) (MCP tools for Claude Code).
 
 ## What works on day 1
 
@@ -82,11 +84,34 @@ These are intentionally **not** in the starter — each milestone adds one back:
 | M1 | Run cost badge · severity filter on findings |
 | M2 | Skills in the product · Conventions extractor |
 | M3 | Intent layer · Smart Diff |
-| M4 | `devdigest-mcp` server · Blast Radius (reads `repo-intel`) |
+| M4 | `devdigest-mcp` server (done — [`mcp/`](mcp/README.md)) · Blast Radius (reads `repo-intel`; pending — `get_blast_radius` is a stub) |
 | M5 | Project Context Folder · Onboarding generator · PR Brief card |
 | M6 | Eval pipeline · Secret/Phantom gates · Plan Verifier · Export to CI |
 | M7 | Multi-agent review · Run Trace / Live Log · Persistent memory · per-agent stats |
 | M8 | Plugin export/import · Agent performance dashboard · weekly digest |
+
+## Use from Claude Code (MCP)
+
+`mcp/` is a local stdio MCP server that lets Claude Code list reviewer agents,
+run one on a PR and read the verdict/findings, and read a repo's accepted
+conventions — all through the running API (`http://127.0.0.1:3001`). It is
+started on its own, not by `./scripts/dev.sh`:
+
+```sh
+cd mcp && npm ci && npm run build   # rebuild after every change in mcp/src
+npm run inspect                     # check the 5 tools in the MCP Inspector first
+```
+
+It is **never started automatically** — there is no `.mcp.json` in the repo. Connect it
+only when you need it, from the repo root (local scope = this project, only for you):
+
+```sh
+claude mcp add --scope local devdigest -- node "$(pwd)/mcp/dist/index.js"   # connect
+claude mcp remove devdigest --scope local                                   # disconnect
+```
+
+The API must be running.
+Details, tools and error messages: [`mcp/README.md`](mcp/README.md).
 
 ## Prerequisites
 
@@ -144,6 +169,7 @@ path filter — full strategy in **[`TESTING.md`](TESTING.md)**.
 | server integration (real Postgres) | `server-integration.yml` | yes |
 | reviewer-core (engine) | `reviewer-core.yml` | no |
 | web e2e (agent-browser, real stack) | `e2e-web.yml` | yes |
+| mcp (unit + tool contract) | `mcp.yml` | no |
 
 Server tests split by filename: `*.it.test.ts` are DB-backed (testcontainers
 Postgres); everything else is hermetic. The browser e2e flows live in

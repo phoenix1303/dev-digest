@@ -5,7 +5,7 @@ milestone at a time (M1–M8, see README.md → Roadmap).
 
 ## Stack
 - Node 22 · pnpm 10 (NOT 11+: install fails with ERR_PNPM_IGNORED_BUILDS) · Docker (Postgres + pgvector only)
-- 4 independent packages, NO workspace — run every command inside the package dir.
+- 5 independent packages, NO workspace — run every command inside the package dir.
 
 ## Map — before editing a module, read its AGENTS.md
 | Path | What | PM | Read first |
@@ -14,6 +14,7 @@ milestone at a time (M1–M8, see README.md → Roadmap).
 | client/ | Next.js studio :3000 | pnpm | client/AGENTS.md |
 | reviewer-core/ | pure review engine (diff → LLM → grounded findings) | npm | reviewer-core/AGENTS.md |
 | e2e/ | deterministic browser e2e (agent-browser) | npm | e2e/AGENTS.md |
+| mcp/ | devdigest-mcp stdio server (thin client of the API) | npm | mcp/AGENTS.md |
 
 Each `CLAUDE.md` is a symlink to the `AGENTS.md` next to it — edit `AGENTS.md`.
 Subdirectory AGENTS.md/CLAUDE.md files may not auto-load in the VS Code extension — open the module's file explicitly.

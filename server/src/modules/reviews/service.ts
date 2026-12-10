@@ -1,5 +1,5 @@
 import type { Container } from '../../platform/container.js';
-import type { FindingActionKind, RunEventKind, RunTrace } from '@devdigest/shared';
+import type { FindingActionKind, RunDetail, RunEventKind, RunTrace } from '@devdigest/shared';
 import { AppError, NotFoundError } from '../../platform/errors.js';
 import type { AgentRow } from '../../db/rows.js';
 import { ReviewRepository } from './repository.js';
@@ -176,6 +176,16 @@ export class ReviewService {
     return rows.map(({ review, findings }) =>
       reviewToDto(review, findings, review.agentId ? names.get(review.agentId) : null),
     );
+  }
+
+  /** One run by id with its review (once persisted). 404 outside the workspace. */
+  async getRun(workspaceId: string, runId: string): Promise<RunDetail> {
+    const [run, review] = await Promise.all([
+      this.repo.getRunForWorkspace(workspaceId, runId),
+      this.repo.reviewForRun(workspaceId, runId),
+    ]);
+    if (!run) throw new NotFoundError('Run not found');
+    return { ...run, review };
   }
 
   async getRunTrace(runId: string): Promise<RunTrace | undefined> {

@@ -159,4 +159,34 @@ describe("DiffTab (Smart Diff)", () => {
     fireEvent.click(screen.getByRole("button", { name: /Accept/ }));
     expect(mutate).toHaveBeenCalledWith({ findingId: "crit", action: "accept", prId: "pr1" });
   });
+
+  it("shows findings by default and hides/restores them with the findings toggle", () => {
+    state.smart = SMART;
+    state.reviews = [
+      review([finding("crit", "src/rate-limit.ts", 28, { severity: "CRITICAL" }), finding("2", "src/redis.ts", 500)]),
+    ];
+    renderTab();
+
+    expect(screen.getByText("Finding crit")).toBeInTheDocument();
+    expect(screen.getAllByRole("img", { name: "Has agent findings" })).toHaveLength(2);
+
+    fireEvent.click(screen.getByRole("button", { name: "Hide findings (2)" }));
+    expect(screen.queryByText("Finding crit")).not.toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: "Has agent findings" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Show findings (2)" })).toHaveAttribute("aria-pressed", "true");
+
+    // the choice survives switching file order
+    fireEvent.click(screen.getByRole("button", { name: "Original order" }));
+    expect(screen.queryByText("Finding crit")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Show findings (2)" }));
+    expect(screen.getByText("Finding crit")).toBeInTheDocument();
+  });
+
+  it("offers no findings toggle when the PR has no findings", () => {
+    state.smart = SMART;
+    state.reviews = [];
+    renderTab();
+    expect(screen.queryByRole("button", { name: /findings/i })).not.toBeInTheDocument();
+  });
 });
